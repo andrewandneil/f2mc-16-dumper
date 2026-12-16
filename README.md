@@ -171,10 +171,14 @@ and S-record converter), which also provides `mb90540.h`:
 writes `dumper.bin` and `firmware/dumper_image.h`. Both are committed,
 so the Pico firmware builds without the compiler.
 
-It has been run in an MB90F549G simulator with the external bus at
-800000 and a random ROM: both passes, all 2048 blocks and their sums
-came out right. The simulator doesn't model the external bus timing or
-check the baud rate.
+It has been run in
+[f2mc-16-emulator](https://github.com/andrewandneil/f2mc-16-emulator)
+against a random 256 KB ROM, with the program as external memory at
+800000: both passes, all 2048 blocks and their sums came out right, at
+the expected 15625 baud. The emulator doesn't model the external bus's
+timing.
+
+    f2emu rom.bin --ext dumper/dumper.bin@800000 --start 800000 --seconds 10 > out.bin
 
 ### Pico firmware (`firmware/`)
 
