@@ -174,3 +174,7 @@ log, stream the dump.
 - `lib/f2mc16.pretty/`: the hand-soldering QFP-100 footprint, and a
   2 × 3 pin header numbered to match KiCad's `Conn_02x03_Counter_Clockwise`
   symbol (J1).
+
+## Licence
+
+MIT; see [LICENSE](LICENSE).
