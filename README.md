@@ -145,8 +145,8 @@ A read with A16 = 1 and the low byte DC-DF is the vector fetch
 
 ### Dumper program (`dumper/`)
 
-`dumper.asm` is what the MCU runs from the Pico at 800000 (114 bytes). It
-leaves the clocks as they are after reset (4 MHz crystal / 2 = 2 MHz
+`dumper.c` is what the MCU runs from the Pico at 800000 (246 bytes with
+`start.asm`, which sets the stack and calls `main`). It leaves the clocks as they are after reset (4 MHz crystal / 2 = 2 MHz
 machine clock), sets UART1 to 15625 baud 8N1 (prescaler /2, baud
 generator /64), and sends:
 
@@ -160,13 +160,16 @@ STATUS (P40) toggles every block and stays on when done. It writes
 nothing but the stack and the UART and port 4 registers. Two passes take
 about 6 minutes.
 
-It is in Softune FASM907S syntax. `build.sh` builds it with `fasm907`,
-`flnk907` and `f2ms` from
+It is built with `fcc907`, `fasm907`, `flnk907` and `f2ms` from
 [f2mc-16-compiler](https://github.com/andrewandneil/f2mc-16-compiler)
-(open-source replacements for Softune's assembler, linker and S-record
-converter), then runs `mkheader.py`, which writes `dumper.bin` and
-`firmware/dumper_image.h`. Both are committed, so the firmware builds
-without the assembler.
+(open-source replacements for Softune's C compiler, assembler, linker
+and S-record converter), which also provides `mb90540.h`:
+
+    F2MC16_COMPILER=/path/to/f2mc-16-compiler dumper/build.sh
+
+`build.sh` places the code at 800000 and runs `mkheader.py`, which
+writes `dumper.bin` and `firmware/dumper_image.h`. Both are committed,
+so the Pico firmware builds without the compiler.
 
 It has been run in an MB90F549G simulator with the external bus at
 800000 and a random ROM: both passes, all 2048 blocks and their sums

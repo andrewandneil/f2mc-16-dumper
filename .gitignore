@@ -5,7 +5,5 @@ fp-info-cache
 *-backups/
 .history/
 firmware/build/
-dumper/*.obj
-dumper/*.abs
 dumper/*.mhx
-dumper/*.mp1
+dumper/build/
