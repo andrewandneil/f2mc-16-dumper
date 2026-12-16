@@ -1,0 +1,4 @@
+(fp_lib_table
+  (version 7)
+  (lib (name "f2mc16")(type "KiCad")(uri "${KIPRJMOD}/lib/f2mc16.pretty")(options "")(descr "F2MC-16 dumper footprints"))
+)

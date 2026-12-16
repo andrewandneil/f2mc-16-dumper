@@ -1,0 +1,4 @@
+(sym_lib_table
+  (version 7)
+  (lib (name "f2mc16")(type "KiCad")(uri "${KIPRJMOD}/lib/f2mc16.kicad_sym")(options "")(descr "Fujitsu F2MC-16LX MB90549G / MB90F549G (FPT-100P-M06)"))
+)
