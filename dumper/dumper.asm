@@ -1,4 +1,4 @@
-; dumper.s: the program the MB90549G runs from the Pico at 800000.
+; dumper.asm: the program the MB90549G runs from the Pico at 800000.
 ;
 ; Reads the internal mask ROM (FC0000-FFFFFF) twice and sends it out of
 ; UART1 (SOT1, pin 24) to the Pico. Reads only; writes nothing but RAM
@@ -17,21 +17,24 @@
 ;   'E'                                end of dump
 ; P40 (the STATUS LED) toggles every block and stays on when done.
 ;
-; Assemble: f2asm dumper.s -o dumper.bin  (MAME-listing syntax)
+; Build (Softune FASM907S syntax; see the README):
+;   dumper/build.sh (fasm907, flnk907, f2ms, then mkheader.py)
 
-SMR1    EQU 0x24
-SCR1    EQU 0x25
-SODR1   EQU 0x26
-SSR1    EQU 0x27
-CDCR    EQU 0x28
-PDR4    EQU 0x04
-DDR4    EQU 0x14
+SMR1	.EQU	0x24
+SCR1	.EQU	0x25
+SODR1	.EQU	0x26
+SSR1	.EQU	0x27
+CDCR	.EQU	0x28
+PDR4	.EQU	0x04
+DDR4	.EQU	0x14
 
 ; Registers (bank 0 at 0180): RW0 = read pointer, RW1 = block sum,
 ; R0 = byte count, R1 = bank, R2 = pass count, R3 = preamble count.
 ; R0-R3 share RAM with RW4/RW5, which are not used.
 
-        ORG 0x800000
+	.PROGRAM	dumper
+	.SECTION	CODE, CODE, LOCATE=0x800000
+
 start:  MOVW    A, #0x0900
         MOVW    SP, A               ; system stack in internal RAM (SSB = 0)
         CLRB    I:PDR4:0            ; STATUS off
@@ -43,7 +46,7 @@ start:  MOVW    A, #0x0900
 
         MOV     R3, #32
 pre:    MOV     A, #0x55
-        CALL    putc & 0xFFFF
+        CALL    putc
         DBNZ    R3, pre
 
         MOV     R2, #2
@@ -57,24 +60,24 @@ block:  MOV     A, I:PDR4           ; toggle STATUS
         MOV     I:PDR4, A
 
         MOV     A, #0x42            ; 'B'
-        CALL    putc & 0xFFFF
+        CALL    putc
         MOV     A, R1               ; bank
-        CALL    putc & 0xFFFF
+        CALL    putc
         MOVW    A, RW0              ; address bits 15-8
         SWAP
-        CALL    putc & 0xFFFF
+        CALL    putc
 
         MOVW    RW1, #0x0000
         MOV     R0, #0              ; 256 bytes
 byte:   MOV     A, @RW0+
-        CALL    putc & 0xFFFF
+        CALL    putc
         ADDW    RW1, A              ; A = the byte, zero-extended
         DBNZ    R0, byte
 
         MOVW    A, RW1
-        CALL    putc & 0xFFFF                ; sum low
+        CALL    putc                ; sum low
         SWAP
-        CALL    putc & 0xFFFF                ; sum high
+        CALL    putc                ; sum high
 
         MOVW    A, RW0
         CMPW    A, #0x0000
@@ -88,7 +91,7 @@ byte:   MOV     A, @RW0+
         DBNZ    R2, pass
 
         MOV     A, #0x45            ; 'E'
-        CALL    putc & 0xFFFF
+        CALL    putc
         SETB    I:PDR4:0            ; STATUS on: done
 done:   BRA     done
 
