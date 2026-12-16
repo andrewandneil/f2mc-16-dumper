@@ -5,8 +5,9 @@ Fujitsu F²MC-16LX MCU, first of all the **MB90549G** (256 KB, QFP-100).
 Mask-ROM parts have no flash and so no serial-programming boot ROM to
 read them with.
 
-> **Status: untested.** The board has been designed but not yet built or
-> run, and the dumper program and Pico firmware are still to be written.
+> **Status: untested.** The board has been designed but not yet built,
+> and the software is preliminary: the dumper program has only been run
+> in a simulator, and the Pico firmware has never run on hardware.
 > Don't rely on any of it yet.
 
 Idea after [f2mc8dump](https://github.com/mnaberez/f2mc8dump), which
@@ -140,21 +141,68 @@ A read with A16 = 1 and the low byte DC-DF is the vector fetch
 | FFFFDF | **mode data 0x40** |
 | 800000-8003FF | the dumper program |
 
-## Software (to be written)
+## Software (preliminary)
 
-The dumper program, run by the MCU from the Pico:
+### Dumper program (`dumper/`)
 
-- set the stack in internal RAM;
-- set UART1 to a fixed rate from the 4 MHz clock;
-- for each 256-byte block of FC0000-FFFFFF: send the address, the 256
-  bytes and a checksum; repeat the whole ROM so the host can compare two
-  passes;
-- set P40 (STATUS) when done. No writes other than to RAM and the
-  UART/port registers.
+`dumper.s` is what the MCU runs from the Pico at 800000 (114 bytes). It
+leaves the clocks as they are after reset (4 MHz crystal / 2 = 2 MHz
+machine clock), sets UART1 to 15625 baud 8N1 (prescaler /2, baud
+generator /64), and sends:
 
-The Pico firmware: PIO bus responder, reset control, UART0 receive, and
-USB serial to the PC with three commands: reset and run, show the bus
-log, stream the dump.
+- 32 × 0x55, a preamble the Pico measures the baud rate from;
+- for each of two passes, for each 256-byte block of FC0000-FFFFFF:
+  `'B'`, bank, address bits 15-8, the 256 bytes, then their 16-bit sum
+  (low byte first);
+- `'E'` at the end.
+
+STATUS (P40) toggles every block and stays on when done. It writes
+nothing but the stack and the UART and port 4 registers. Two passes take
+about 6 minutes.
+
+It is written in the syntax of MAME's F²MC-16 disassembler and was
+assembled with f2asm, an assembler for that syntax that isn't public
+yet; `dumper.lst` shows every instruction with its bytes, and
+`dumper.bin` is the result. It has been run in an MB90F549G simulator
+with the external bus at 800000 and a random ROM: both passes, all 2048
+blocks and their sums came out right. The simulator doesn't model the
+external bus timing or check the baud rate.
+
+`mkheader.py` turns `dumper.bin` into `firmware/dumper_image.h`.
+
+### Pico firmware (`firmware/`)
+
+C, for the Raspberry Pi Pico SDK (built with SDK 2.1.1).
+
+- **Core 1** is the external memory. A loop running from RAM watches ALE
+  and /RD: it takes the address as ALE falls, and when /RD goes low on a
+  read it decodes it, drives the data on GP0-GP7, enables the 74HCT245
+  (GP8 low), and lets go when /RD rises. It logs the first 4096 bus
+  cycles. At the reset clock a read lasts microseconds, so polling is
+  fast enough; PIO can come later if needed.
+- **Core 0** holds and releases reset (GP18), measures the baud rate from
+  the preamble on GP17, then receives the stream on UART0, checks each
+  block's sum and prints it on USB serial as text.
+
+USB serial commands: `r` reset and dump, `l` bus log, `h` hold in reset,
+`s` status.
+
+    export PICO_SDK_PATH=/path/to/pico-sdk
+    cmake -S firmware -B firmware/build
+    cmake --build firmware/build
+    # copy firmware/build/f2mc16_dumper.uf2 to the Pico in BOOTSEL mode
+
+### Host script (`host/`)
+
+`dump.py` (needs pyserial) drives the Pico:
+
+    host/dump.py run -o rom.bin     # dump; writes rom.bin only if both passes agree
+    host/dump.py log                # bus log of the last run
+    host/dump.py status
+
+If the MCU doesn't start, `dump.py log` shows what it fetched. A good
+start reads FFFFDC-FFFFDF (A23 = A16 = 1, AD = dc-df) and then 800000
+onwards.
 
 ## Open questions
 
